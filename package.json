@@ -5,11 +5,13 @@
   "main": "index.js",
   "scripts": {
     "dev": "tsx src/index.ts",
-    "test": "tsx src/test.ts"
+    "ingest": "tsx src/ingest.ts",
+    "search": "tsx src/search.ts"
   },
   "keywords": [],
   "type": "module",
   "dependencies": {
+    "@lancedb/lancedb": "^0.42.1",
     "gray-matter": "^4.0.3",
     "ollama": "^0.6.4"
   },
