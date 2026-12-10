@@ -1,8 +1,10 @@
 import matter from "gray-matter";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import ollama from "ollama";
 import * as lancedb from "@lancedb/lancedb";
+
+import { embed, EmbedKind } from "./utils/embed.ts";
+import { DB_DIR, TABLE_NAME } from "./utils/store.ts";
 
 const DATA_DIR = "data";
 
@@ -25,24 +27,6 @@ type Chunk = DocMeta & {
   section_path: string;
   chunk_type: "section" | "qa" | "glossary";
 };
-
-enum EmbedKind {
-  document = "document",
-  query = "query",
-}
-const EMBED_MODEL = "nomic-embed-text";
-const DB_DIR = "vectordb";
-const TABLE_NAME = "poe2";
-
-async function embed(texts: string[], kind: EmbedKind): Promise<number[][]> {
-  const input = texts.map((text) => `search_${kind}: ${text}`);
-  const { embeddings } = await ollama.embed({
-    model: EMBED_MODEL,
-    input,
-  });
-
-  return embeddings;
-}
 
 // REGEX patterns
 // Corta o markdown antes de cada heading (#, ## ou ###), mantendo o heading no bloco
