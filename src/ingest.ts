@@ -1,6 +1,7 @@
 import matter from "gray-matter";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import ollama from "ollama";
 
 const DATA_DIR = "data";
 
@@ -23,6 +24,22 @@ type Chunk = DocMeta & {
   section_path: string;
   chunk_type: "section" | "qa" | "glossary";
 };
+
+enum EmbedKind {
+  document = "document",
+  query = "query",
+}
+const EMBED_MODEL = "nomic-embed-text";
+
+async function embed(texts: string[], kind: EmbedKind): Promise<number[][]> {
+  const input = texts.map((text) => `search_${kind}: ${text}`);
+  const { embeddings } = await ollama.embed({
+    model: EMBED_MODEL,
+    input,
+  });
+
+  return embeddings;
+}
 
 // REGEX patterns
 // Corta o markdown antes de cada heading (#, ## ou ###), mantendo o heading no bloco
@@ -85,7 +102,7 @@ function chunkDoc({ meta, content }: LoadedDoc): Chunk[] {
     const id = `${meta.doc}#${headings.map(slug).join("/")}`;
 
     if (SPLIT_PER_BULLET.has(heading)) {
-      const items = [...body.matchAll(/^- (.+)$/gm)].map((m) => m[1]);
+      const items = [...body.matchAll(BULLET_ITEM)].map((m) => m[1]);
       items.forEach((item, i) =>
         chunks.push({
           ...meta,
@@ -113,8 +130,17 @@ function chunkDoc({ meta, content }: LoadedDoc): Chunk[] {
 const docs = await loadDocs(DATA_DIR);
 const chunks = docs.flatMap(chunkDoc);
 
-console.log(`${chunks.length} chunks`);
-for (const c of chunks) {
-  console.log(c.chunk_type.padEnd(8), c.id);
-}
-console.log("\n--- exemplo ---\n" + chunks[2].text);
+const vectors = await embed(
+  chunks.map((c) => c.text),
+  EmbedKind.document,
+);
+
+const rows = chunks.map((chunk, idx) => ({
+  ...chunk,
+  vector: vectors[idx],
+}));
+
+console.log(`${chunks.length} chunks, ${vectors.length} vetores`);
+console.log(`dimensão: ${vectors[1].length}`);
+console.log(`norma: ${Math.hypot(...vectors[1]).toFixed(3)}`);
+console.log(rows[1].id, rows[1].vector.slice(0, 5));
