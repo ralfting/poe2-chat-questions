@@ -2,6 +2,7 @@ import matter from "gray-matter";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import ollama from "ollama";
+import * as lancedb from "@lancedb/lancedb";
 
 const DATA_DIR = "data";
 
@@ -30,6 +31,8 @@ enum EmbedKind {
   query = "query",
 }
 const EMBED_MODEL = "nomic-embed-text";
+const DB_DIR = "vectordb";
+const TABLE_NAME = "poe2";
 
 async function embed(texts: string[], kind: EmbedKind): Promise<number[][]> {
   const input = texts.map((text) => `search_${kind}: ${text}`);
@@ -140,7 +143,13 @@ const rows = chunks.map((chunk, idx) => ({
   vector: vectors[idx],
 }));
 
-console.log(`${chunks.length} chunks, ${vectors.length} vetores`);
-console.log(`dimensão: ${vectors[1].length}`);
-console.log(`norma: ${Math.hypot(...vectors[1]).toFixed(3)}`);
-console.log(rows[1].id, rows[1].vector.slice(0, 5));
+const db = await lancedb.connect(DB_DIR);
+const table = await db.createTable(TABLE_NAME, rows, { mode: "overwrite" });
+
+await table.createIndex("text", {
+  config: lancedb.Index.fts(),
+});
+
+console.log(
+  `${await table.countRows()} linhas gravadas em ${DB_DIR}/${TABLE_NAME}`,
+);
